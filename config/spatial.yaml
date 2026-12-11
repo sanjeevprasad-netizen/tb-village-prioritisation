@@ -1,0 +1,13 @@
+projected_coordinate_system: 32645
+case_window_months: 12
+clustering:
+  min_cluster_size: 8
+  min_samples: 4
+  cluster_selection_epsilon_metres: 500
+  cluster_selection_method: eom
+  allow_single_cluster: false
+hotspots:
+  neighbour_count: 6
+  permutations: 999
+  false_discovery_rate: 0.05
+  random_seed: 42

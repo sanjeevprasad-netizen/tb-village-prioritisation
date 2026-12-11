@@ -1,0 +1,59 @@
+# Three services: database, airflow, api.
+services:
+  database:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_password
+      POSTGRES_DB: tb_prioritisation
+    ports:
+      - "5432:5432"
+    volumes:
+      - database_data:/var/lib/postgresql/data
+      - ./docker/database/00_create_airflow_database.sh:/docker-entrypoint-initdb.d/00_create_airflow_database.sh:ro
+      - ./sql:/docker-entrypoint-initdb.d/sql:ro
+      - ./docker/database/run_sql_files.sh:/docker-entrypoint-initdb.d/01_run_sql_files.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d tb_prioritisation"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  airflow:
+    build:
+      context: .
+      dockerfile: docker/airflow.Dockerfile
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://postgres:postgres_password@database:5432/airflow_metadata
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/project/dags
+      TB_DATABASE_URL: postgresql://pipeline_writer:pipeline_writer_password@database:5432/tb_prioritisation
+      TB_PROJECT_ROOT: /opt/project
+      PYTHONPATH: /opt/project/src:/opt/project
+    ports:
+      - "8080:8080"
+    volumes:
+      - .:/opt/project
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      TB_DATABASE_URL: postgresql://application_reader:application_reader_password@database:5432/tb_prioritisation
+      TB_PROJECT_ROOT: /opt/project
+      PYTHONPATH: /opt/project/src
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/opt/project
+
+volumes:
+  database_data:

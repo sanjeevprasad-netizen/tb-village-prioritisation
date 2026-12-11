@@ -1,0 +1,73 @@
+indicators:
+  TB_CONFIRMED_RATE:
+    label: "Confirmed TB rate"
+    unit: "per 1,000 per year"
+    weight: 30
+    zero_risk_at: 0.5
+    full_risk_at: 4.0
+    smooth: rate
+    max_age_days: 120
+    reference_text: "the state rate of about 1.8"
+  TB_SCREENING_COVERAGE:
+    label: "Screening coverage"
+    unit: "% of population screened in 12 months"
+    weight: 20
+    zero_risk_at: 25        # higher is better, so zero_risk_at > full_risk_at
+    full_risk_at: 5
+    smooth: none
+    max_age_days: 120
+  TB_PRESUMPTIVE_RATE:
+    label: "Presumptive TB rate"
+    unit: "per 1,000 per year"
+    weight: 15
+    zero_risk_at: 8
+    full_risk_at: 25
+    smooth: rate
+    max_age_days: 120
+    reference_text: "the national level of about 17"
+  TB_CONTACT_EXPOSURE:
+    label: "Contact with a TB patient"
+    unit: "% of screened people"
+    weight: 15
+    zero_risk_at: 1
+    full_risk_at: 10
+    smooth: proportion
+    max_age_days: 120
+  ASHA_POPULATION_LOAD:
+    label: "People per ASHA"
+    unit: "people"
+    weight: 10
+    zero_risk_at: 600
+    full_risk_at: 1400
+    smooth: none
+    max_age_days: 365
+    reference_text: "the national norm of 1,000"
+  FACILITY_DISTANCE_KM:
+    label: "Distance to nearest health facility"
+    unit: "km"
+    weight: 10
+    zero_risk_at: 2
+    full_risk_at: 10
+    smooth: none
+    max_age_days: 365
+
+smoothing:
+  rate_prior_strength_thousand_people: 1.0    # block rate counts as 1,000 extra people
+  proportion_prior_strength_people: 20        # block proportion counts as 20 extra people
+
+aggregation:
+  window_months: 12
+  minimum_months_with_data: 9                 # fewer than this: the indicator is missing
+
+bands:                                        # lower bound inclusive
+  LOW: 0
+  MODERATE: 30
+  HIGH: 55
+  CRITICAL: 75
+
+minimum_coverage: 0.60                        # below this: INSUFFICIENT_DATA, ranked last
+
+explanation_levels:                           # by risk fraction, for higher-is-worse indicators
+  very_high: 0.75
+  high: 0.50
+  moderate: 0.25

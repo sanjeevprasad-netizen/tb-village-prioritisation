@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+data/source_drops/*/*.csv
+data/source_drops/*/*.geojson
+data/planted_truth/*.csv
+.venv/
+venv/
+data/reference_cache/

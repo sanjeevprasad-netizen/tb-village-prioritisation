@@ -1,0 +1,7 @@
+source_drop_folder: data/source_drops
+quarantine_folder: data/quarantine
+rejected_row_circuit_breaker_fraction: 0.10
+rank_stability_warning_spearman: 0.85
+map:
+  tile_url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+  tile_attribution: "© OpenStreetMap contributors"
