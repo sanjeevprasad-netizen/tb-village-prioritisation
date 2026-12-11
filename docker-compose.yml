@@ -7,7 +7,10 @@ services:
       POSTGRES_PASSWORD: postgres_password
       POSTGRES_DB: tb_prioritisation
     ports:
-      - "5432:5432"
+      # Published on 5433 by default, so it does not fight a PostgreSQL already running on the
+      # host. Inside the compose network the services still reach it as database:5432.
+      # Override with DATABASE_HOST_PORT in .env if 5433 is taken too.
+      - "${DATABASE_HOST_PORT:-5433}:5432"
     volumes:
       - database_data:/var/lib/postgresql/data
       - ./docker/database/00_create_airflow_database.sh:/docker-entrypoint-initdb.d/00_create_airflow_database.sh:ro

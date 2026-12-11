@@ -11,7 +11,6 @@ openpyxl
 xlrd
 pyyaml
 psycopg[binary]
-SQLAlchemy>=2.0
 fastapi
 pydantic>=2
 uvicorn[standard]
@@ -19,3 +18,11 @@ pytest
 hypothesis
 pytest-benchmark
 httpx
+
+# Airflow is installed in its own container (see docker/airflow.Dockerfile), not here:
+# it pins many shared libraries and would hold the analysis stack back.
+#
+# Do not add SQLAlchemy here. Nothing in this project imports it (every database call
+# goes through psycopg directly), and Airflow 2.10 requires SQLAlchemy<2.0. Because this
+# file is also installed into the Airflow image, a SQLAlchemy>=2.0 line silently replaces
+# Airflow's own copy and breaks its ORM at import time.

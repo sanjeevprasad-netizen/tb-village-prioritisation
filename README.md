@@ -5,14 +5,55 @@ hotspots, and shows the results on a web map with an exportable follow-up list.
 **All TB measures and case locations are synthetic.** Village names, population, locations and facilities
 are intended to be real public data (see `docs/assumptions.md`).
 
-Build status: Phases 0, 1 and 2 done. Phase 3 (ingestion) is next.
+Build status: all nine phases built. Two items remain open and are listed in
+`docs/results_note.md`: the staff review has not been done, and privacy controls are not
+implemented.
 
 ## Start
 ```
 docker compose up --build        # database, airflow (http://localhost:8080), api (http://localhost:8000)
 ```
-The database container creates all schemas and tables from `sql/` on first start. To rebuild from scratch:
-`docker compose down -v && docker compose up --build`.
+
+The database container is published on host port **5433**, not 5432, so that it does not fight a
+PostgreSQL already installed on the machine. Inside compose the services reach it as
+`database:5432`; from the host use `psql -h localhost -p 5433 -U postgres tb_prioritisation`. Set
+`DATABASE_HOST_PORT` in `.env` if 5433 is taken as well.
+
+The compose database starts empty. Triggering `tb_village_pipeline` in Airflow fills it from the
+files already in `data/source_drops/`: ingest, score, detect clusters and hotspots, publish. That
+is the whole point of the pipeline, and it is the quickest way to see it work.
+
+Airflow prints a generated admin password on first start; look for `Password for user 'admin'` in
+the `airflow-1` logs, or read `airflow/standalone_admin_password.txt` inside the container.
+
+The database container creates all schemas and tables from `sql/` **only on the first start of a
+fresh volume**. If that first start is interrupted - a port clash, a Ctrl-C part way through - the
+volume is left holding a data directory that was created but never populated, and every later start
+prints `Skipping initialization` and carries on without the roles or the `airflow_metadata`
+database. The symptoms are `role "application_reader" does not exist` from the API and
+`database "airflow_metadata" does not exist` from Airflow. Clear the volume and start again:
+
+```
+docker compose down -v && docker compose up --build
+```
+
+`down -v` removes the compose database only. Any PostgreSQL installed on the machine is untouched.
+
+### If the containers cannot read the project files
+
+The compose services run as non-root users: `postgres` in the database container, `airflow` in the
+Airflow one. Both read project files through bind mounts, so those files have to be readable by
+*other*, not only by your own user. Files copied onto the machine by a tool or an archive often
+arrive mode 600, which produces errors that look unrelated to permissions - `Permission denied`
+while sourcing an init script, `Could not open requirements file`, or a DAG that cannot import
+`tb_prioritisation`. One command fixes the whole tree:
+
+```
+chmod -R a+rX . && chmod a+x setup.sh check_phase3.sh sql/apply_all.sh docker/database/*.sh
+```
+
+`a+rX` adds read for everyone and execute only on directories and on files that were already
+executable, so it will not mark data files as programs.
 
 ## Start without Docker (your own local Postgres)
 Needs PostGIS available on the server. Copy `.env.example` to `.env`, fill in the password, then:
@@ -37,7 +78,9 @@ environment"), so a virtual environment is needed. The script makes one and inst
 source .venv/bin/activate
 ```
 
-If `python3 -m venv` is missing: `sudo apt install python3-venv python3-full`, then run it again.
+The script also installs this project itself, so `python -m tb_prioritisation...` works from any
+folder. If `python3 -m venv` is missing: `sudo apt install python3-venv python3-full`, then run it
+again.
 Installing geopandas pulls in GDAL and takes a few minutes. Check it worked with `pytest`.
 
 Every command below assumes the virtual environment is active. The prompt shows `(.venv)` when
@@ -108,5 +151,140 @@ answer key `data/planted_truth/planted_clusters.csv`, which only the tests read.
 Every TB measure and case location it writes is invented. Only the villages, their populations,
 their boundaries and the health facilities are real.
 
-## Later phases (not built yet)
-- Pipeline: trigger DAG `tb_village_pipeline` in the Airflow UI
+## Phase 3: load the files into the database
+
+Needs PostgreSQL with PostGIS. Either `docker compose up`, or your own server with the schemas
+applied (`./sql/apply_all.sh`, see above).
+
+```
+set -a; source .env; set +a          # connection details
+python -m tb_prioritisation.ingestion.runner
+```
+
+It finds every file in `data/source_drops`, checks it against the section 10 rules, loads what
+passes into bronze and silver, and puts what fails into the `quarantine` schema. Running it twice
+changes nothing: a file is identified by its name together with the checksum of its contents, so
+the same file is loaded once and a corrected file with a new checksum is picked up as new work.
+
+To see what is waiting in quarantine, or to set an item aside:
+```
+python -m tb_prioritisation.ingestion.quarantine list
+python -m tb_prioritisation.ingestion.quarantine ignore <identifier>
+```
+
+## Phase 4: indicators and scoring
+
+```
+python -m tb_prioritisation.scoring.runner
+```
+
+Builds the twelve-month indicators for the latest loaded month, scores every village, detects
+case clusters and hotspots, writes everything to `gold`, and publishes the run so the application
+would read it. Add `--reporting-month YYYY-MM` to score an earlier month.
+
+Every number that decides a score is in `config/scoring.yaml`. Change a weight there and re-run,
+and the ranking changes; nothing in the scoring code needs editing. A test covers exactly that.
+
+## Phase 6: the API
+
+```
+uvicorn tb_prioritisation.api.main:application --reload --port 8000
+```
+
+Then open <http://localhost:8000/docs> for the generated API documentation, or
+<http://localhost:8000/api/summary> to see the published run.
+
+Every data endpoint answers from the published run only, and reports which run that was, so a
+reader always knows how old the picture is. Endpoints are listed in section 11 of the
+specification.
+
+The follow-up list is filtered and sorted in Python over the two hundred published rows rather
+than rebuilt as SQL per request. It is fast enough by a wide margin, and the list endpoint and the
+CSV export then run the same code over the same rows, so the downloaded file cannot disagree with
+the screen it came from.
+
+## Phase 7: the web map and follow-up list
+
+The API serves the page, so starting the API is enough:
+
+```
+uvicorn tb_prioritisation.api.main:application --port 8000
+```
+
+Then open <http://localhost:8000/>. The pipeline status page is at
+<http://localhost:8000/status.html>.
+
+Plain HTML, CSS and JavaScript with Leaflet and no build step, so what runs in the browser is what
+is in the repository. The map is held inside the study area, so OpenStreetMap is only ever asked
+for tiles for Ranchi and Khunti.
+
+On a phone the map and the list become two tabs, the filters collapse behind a button, and the
+village details open as a bottom sheet. Check it against `docs/phone_usability_checklist.md` at
+375 px wide.
+
+## Phase 8: the pipeline
+
+```
+docker compose up --build
+```
+
+Airflow comes up at <http://localhost:8080>. Trigger `tb_village_pipeline`, or let the monthly
+schedule run it. Dropping a new month's files into `data/source_drops/` and triggering the DAG
+does everything: ingest, score, detect clusters and hotspots, check, and publish.
+
+The DAG is deliberately thin. Every task opens a connection and calls a function from
+`src/tb_prioritisation`, which is why each stage can also be run on its own from the command line
+as the sections above describe. The DAG holds the order and the failure behaviour, nothing else.
+
+Two parameters when triggering by hand: `load_mode` (`auto`, `full` or `incremental`) and
+`reporting_month` (`YYYY-MM`, blank for the latest loaded). In `auto` the run picks full when
+nothing has been published or the scoring configuration has changed, incremental when new files
+are waiting, and skips when there is neither.
+
+The quality gate sits between evaluating a run and publishing it. A run that fails an
+ERROR-severity check writes everything it computed and then simply does not become the published
+one, so staff keep seeing the last good map rather than no map.
+
+### Running it without Docker
+
+```
+./run_airflow_locally.sh
+```
+
+Airflow comes up at <http://localhost:8080> the same way, reading the DAG from `dags/` and the
+database from `.env`. The script builds `.venv-airflow`, kept separate from `.venv` on purpose:
+Airflow pins SQLAlchemy, Flask, pendulum and a long tail of shared libraries to exact versions,
+and installing it beside the analysis stack is what broke the container image. Airflow's own
+bookkeeping goes to a SQLite file under `.airflow/`; the project's data still goes to PostgreSQL.
+
+Airflow 2.10 needs Python 3.8 to 3.12. On a newer one, point the script at an older interpreter:
+
+```
+PYTHON_FOR_AIRFLOW=python3.12 ./run_airflow_locally.sh
+```
+
+Airflow is a scheduler, not a requirement. Every task calls a function that also runs from the
+command line, so the whole pipeline works without it:
+
+```
+python -m tb_prioritisation.ingestion.runner    # load any new files in data/source_drops/
+python -m tb_prioritisation.scoring.runner      # indicators, scores, clusters, hotspots, publish
+uvicorn tb_prioritisation.api.main:application --port 8000
+```
+
+## Phase 9: how much each weight matters
+
+```
+python -m tb_prioritisation.evaluation.weight_sensitivity
+```
+
+Raises and lowers each weight by 20% in turn, everything else held still, and reports how far the
+ranking moved. It prints a table and writes it into `docs/results_note.md`. Read it before arguing
+about a weight: where moving one by a fifth leaves the top twenty unchanged, the argument will not
+change who gets visited.
+
+## Where to look
+
+- `docs/results_note.md` — what this does, what was verified, what was found, what is still open
+- `docs/assumptions.md` — every interpretation made against the specification, and why
+- `docs/phone_usability_checklist.md` — the manual check at 375 px

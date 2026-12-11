@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TB village prioritisation</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="page-header">
+  <div class="header-top">
+    <h1>TB village follow-up</h1>
+    <nav><a href="status.html">Pipeline status</a></nav>
+  </div>
+  <p class="synthetic-banner" role="note">
+    <strong>Synthetic data.</strong> Villages, population and health facilities are real public
+    data. Every TB measure and case location is invented, so these rankings demonstrate the method
+    and are not findings about real places.
+  </p>
+  <p class="run-details" id="run-details">Loading…</p>
+</header>
+
+<section class="filter-bar" aria-label="Filters">
+  <button type="button" class="filters-toggle" id="filters-toggle" aria-expanded="false"
+          aria-controls="filter-fields">Filters</button>
+
+  <div class="filter-fields" id="filter-fields">
+    <div class="filter-field">
+      <label for="district-select">District</label>
+      <select id="district-select"><option value="">All districts</option></select>
+    </div>
+
+    <div class="filter-field">
+      <label for="block-select">Block</label>
+      <select id="block-select"><option value="">All blocks</option></select>
+    </div>
+
+    <fieldset class="filter-field band-filter">
+      <legend>Risk band</legend>
+      <div id="band-checkboxes" class="band-checkboxes"></div>
+    </fieldset>
+
+    <div class="filter-field">
+      <label for="minimum-score">Minimum score: <output id="minimum-score-output">0</output></label>
+      <input type="range" id="minimum-score" min="0" max="100" step="5" value="0">
+    </div>
+
+    <fieldset class="filter-field toggle-filter">
+      <legend>Show only</legend>
+      <label class="toggle"><input type="checkbox" id="stale-only"> Out-of-date data</label>
+      <label class="toggle"><input type="checkbox" id="hotspot-only"> Hotspots</label>
+      <label class="toggle"><input type="checkbox" id="insufficient-only"> Needs data</label>
+    </fieldset>
+
+    <div class="filter-field">
+      <label for="search-box">Search</label>
+      <input type="search" id="search-box" placeholder="Village, block or code">
+    </div>
+
+    <div class="filter-field filter-actions">
+      <button type="button" id="reset-filters">Reset</button>
+      <button type="button" id="export-csv" class="primary">Export CSV</button>
+    </div>
+  </div>
+</section>
+
+<section class="summary-strip" id="summary-strip" aria-label="Villages by risk band"></section>
+
+<nav class="phone-tabs" aria-label="View">
+  <button type="button" id="tab-map" class="tab active" aria-selected="true">Map</button>
+  <button type="button" id="tab-list" class="tab" aria-selected="false">List</button>
+</nav>
+
+<main class="main-area">
+  <div class="map-pane" id="map-pane">
+    <div id="map" role="application" aria-label="Map of village risk bands"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <div class="list-pane" id="list-pane">
+    <div class="list-header">
+      <span id="list-count">…</span>
+      <label class="sort-control">
+        Sort
+        <select id="sort-select">
+          <option value="rank:ascending">Priority order</option>
+          <option value="score:descending">Score, highest first</option>
+          <option value="score:ascending">Score, lowest first</option>
+          <option value="village:ascending">Village name</option>
+          <option value="block:ascending">Block</option>
+          <option value="population:descending">Population, largest first</option>
+          <option value="coverage:ascending">Data coverage, lowest first</option>
+        </select>
+      </label>
+    </div>
+    <ol class="village-list" id="village-list"></ol>
+
+    <aside class="detail-panel" id="detail-panel" hidden aria-live="polite">
+      <button type="button" class="close-detail" id="close-detail" aria-label="Close village details">×</button>
+      <div id="detail-content"></div>
+    </aside>
+  </div>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="application.js"></script>
+</body>
+</html>

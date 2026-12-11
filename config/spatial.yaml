@@ -6,6 +6,17 @@ clustering:
   cluster_selection_epsilon_metres: 500
   cluster_selection_method: eom
   allow_single_cluster: false
+  # How the flat clustering is taken out of the fitted hierarchy.
+  #   dbscan_at_cut: cut the hierarchy at one density, which finds tight groups of cases
+  #   tree_selection: use cluster_selection_method above, which follows varying density
+  # Measured against the planted clusters, tree_selection returns regional blobs 15 to 20 km
+  # across and an Adjusted Rand Index near 0.1; cutting at a fixed distance returns the four
+  # planted clusters, under 2 km across, at an index above 0.78. See docs/assumptions.md.
+  flat_clustering: dbscan_at_cut
+  # 900 m is the only cut distance checked that meets every acceptance test on both the real
+  # study area and an independent synthetic one. 800 m scores better on the real data but misses
+  # a ten-case cluster in the synthetic one; 1,000 m does the reverse.
+  cut_distance_metres: 900
 hotspots:
   neighbour_count: 6
   permutations: 999

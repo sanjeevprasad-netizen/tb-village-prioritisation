@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipeline status — TB village prioritisation</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .status-page { padding: 1rem; max-width: 70rem; }
+  .run-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 0.8rem; }
+  .run-table th, .run-table td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid #ececec; }
+  .run-table th { font-size: 0.72rem; text-transform: uppercase; color: var(--ink-soft); }
+  .run-table td.numeric { text-align: right; font-variant-numeric: tabular-nums; }
+  .status-tag { padding: 0.05rem 0.4rem; border-radius: 3px; font-size: 0.7rem; font-weight: 700; }
+  .status-PUBLISHED { background: #d6f0d6; color: #1a5c1a; }
+  .status-FAILED { background: #f6d2d2; color: #8b1a1a; }
+  .status-RUNNING { background: #fdf0cf; color: #7a5800; }
+  .status-SKIPPED { background: #e8e8e8; color: #555; }
+  .quarantine-note { margin-top: 1rem; padding: 0.6rem 0.8rem; background: var(--panel); border-radius: 4px; }
+  .quarantine-note.has-open { border-left: 4px solid #d98f00; }
+</style>
+</head>
+<body>
+
+<header class="page-header">
+  <div class="header-top">
+    <h1>Pipeline status</h1>
+    <nav><a href="index.html">Back to the map</a></nav>
+  </div>
+</header>
+
+<main class="status-page">
+  <div id="quarantine" class="quarantine-note">Loading…</div>
+  <table class="run-table">
+    <thead>
+      <tr>
+        <th>Run</th><th>Month</th><th>Mode</th><th>Status</th>
+        <th class="numeric">Villages</th><th class="numeric">Failed checks</th>
+        <th class="numeric">Seconds</th><th>Finished</th>
+      </tr>
+    </thead>
+    <tbody id="run-rows"><tr><td colspan="8">Loading…</td></tr></tbody>
+  </table>
+  <p class="run-details" id="failure-note"></p>
+</main>
+
+<script>
+"use strict";
+
+async function loadStatus() {
+  try {
+    const response = await fetch("/api/operations/runs");
+    if (!response.ok) throw new Error(`Request failed (${response.status})`);
+    const payload = await response.json();
+
+    const openItems = payload.open_rejected_files + payload.open_rejected_records;
+    const quarantine = document.getElementById("quarantine");
+    quarantine.classList.toggle("has-open", openItems > 0);
+    quarantine.textContent =
+      openItems === 0
+        ? "Nothing is waiting in quarantine."
+        : `Waiting in quarantine: ${payload.open_rejected_files} file(s) and ` +
+          `${payload.open_rejected_records} row(s). The last published run stays live until ` +
+          "corrected files are dropped in.";
+
+    const body = document.getElementById("run-rows");
+    body.innerHTML = "";
+    payload.runs.forEach((run) => {
+      const row = document.createElement("tr");
+      row.innerHTML = `
+        <td>${run.pipeline_run_identifier}</td>
+        <td>${run.reporting_month ? run.reporting_month.slice(0, 7) : "–"}</td>
+        <td>${run.load_mode || "–"}</td>
+        <td><span class="status-tag status-${run.run_status}">${run.run_status}</span></td>
+        <td class="numeric">${run.villages_scored_count ?? "–"}</td>
+        <td class="numeric">${run.failed_check_count}</td>
+        <td class="numeric">${run.total_duration_seconds.toFixed(1)}</td>
+        <td>${run.finished_at ? new Date(run.finished_at).toLocaleString() : "–"}</td>`;
+      body.appendChild(row);
+    });
+
+    const failures = payload.runs.filter((run) => run.failure_message);
+    document.getElementById("failure-note").textContent = failures.length
+      ? `Most recent failure (run ${failures[0].pipeline_run_identifier}): ${failures[0].failure_message}`
+      : "";
+  } catch (error) {
+    document.getElementById("quarantine").textContent = `Could not load: ${error.message}`;
+  }
+}
+
+document.addEventListener("DOMContentLoaded", loadStatus);
+</script>
+</body>
+</html>

@@ -7,4 +7,6 @@ data/source_drops/*/*.geojson
 data/planted_truth/*.csv
 .venv/
 venv/
+.venv-airflow/
+.airflow/
 data/reference_cache/

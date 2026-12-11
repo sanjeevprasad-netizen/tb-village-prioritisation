@@ -22,6 +22,8 @@ fi
 echo "Installing the libraries (this takes a few minutes: geopandas pulls in GDAL)"
 ./.venv/bin/pip install --quiet --upgrade pip
 ./.venv/bin/pip install --quiet -r requirements.txt
+# Install the project itself, so `python -m tb_prioritisation...` finds src/.
+./.venv/bin/pip install --quiet -e .
 
 echo
 echo "Done. Activate it with:"
