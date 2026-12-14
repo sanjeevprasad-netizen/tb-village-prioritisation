@@ -52,6 +52,7 @@ if [ ! -d "$AIRFLOW_VENV" ]; then
     "$AIRFLOW_VENV/bin/pip" install --quiet -e .
 fi
 
+export PATH="$PROJECT_ROOT/$AIRFLOW_VENV/bin:$PATH"
 export AIRFLOW_HOME="$PROJECT_ROOT/.airflow"
 export AIRFLOW__CORE__DAGS_FOLDER="$PROJECT_ROOT/dags"
 export AIRFLOW__CORE__LOAD_EXAMPLES=False

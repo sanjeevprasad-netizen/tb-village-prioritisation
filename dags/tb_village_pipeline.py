@@ -104,7 +104,7 @@ def tb_village_pipeline():
         with _connection() as connection:
             decision = decide_load_mode(
                 connection, PROJECT_ROOT, _source_drop_folder(),
-                requested_mode=str(parameters.get("load_mode", "full")),
+                requested_mode=str(parameters.get("load_mode", "incremental")),
                 requested_month=requested_month,
             )
             if not decision.should_run:
